@@ -1,0 +1,783 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>go-strftime: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/ncruces/go-strftime/parser.go (100.0%)</option>
+				
+				<option value="file1">github.com/ncruces/go-strftime/specifiers.go (100.0%)</option>
+				
+				<option value="file2">github.com/ncruces/go-strftime/strftime.go (100.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package strftime
+
+import "unicode/utf8"
+
+type parser struct {
+        format  func(spec, flag byte) error
+        literal func(byte) error
+}
+
+func (p *parser) parse(fmt string) error <span class="cov8" title="1">{
+        const (
+                initial = iota
+                percent
+                flagged
+                modified
+        )
+
+        var flag, modifier byte
+        var err error
+        state := initial
+        start := 0
+        for i, b := range []byte(fmt) </span><span class="cov8" title="1">{
+                switch state </span>{
+                default:<span class="cov8" title="1">
+                        if b == '%' </span><span class="cov8" title="1">{
+                                state = percent
+                                start = i
+                                continue</span>
+                        }
+                        <span class="cov8" title="1">err = p.literal(b)</span>
+
+                case percent:<span class="cov8" title="1">
+                        if b == '-' || b == ':' </span><span class="cov8" title="1">{
+                                state = flagged
+                                flag = b
+                                continue</span>
+                        }
+                        <span class="cov8" title="1">if b == 'E' || b == 'O' </span><span class="cov8" title="1">{
+                                state = modified
+                                modifier = b
+                                flag = 0
+                                continue</span>
+                        }
+                        <span class="cov8" title="1">err = p.format(b, 0)
+                        state = initial</span>
+
+                case flagged:<span class="cov8" title="1">
+                        if b == 'E' || b == 'O' </span><span class="cov8" title="1">{
+                                state = modified
+                                modifier = b
+                                continue</span>
+                        }
+                        <span class="cov8" title="1">err = p.format(b, flag)
+                        state = initial</span>
+
+                case modified:<span class="cov8" title="1">
+                        if okModifier(modifier, b) </span><span class="cov8" title="1">{
+                                err = p.format(b, flag)
+                        }</span> else<span class="cov8" title="1"> {
+                                err = p.literals(fmt[start : i+1])
+                        }</span>
+                        <span class="cov8" title="1">state = initial</span>
+                }
+
+                <span class="cov8" title="1">if err != nil </span><span class="cov8" title="1">{
+                        if err, ok := err.(formatError); ok </span><span class="cov8" title="1">{
+                                err.setDirective(fmt, start, i)
+                                return err
+                        }</span>
+                        <span class="cov8" title="1">return err</span>
+                }
+        }
+
+        <span class="cov8" title="1">if state != initial </span><span class="cov8" title="1">{
+                return p.literals(fmt[start:])
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (p *parser) literals(literal string) error <span class="cov8" title="1">{
+        for _, b := range []byte(literal) </span><span class="cov8" title="1">{
+                if err := p.literal(b); err != nil </span><span class="cov8" title="1">{
+                        return err
+                }</span>
+        }
+        <span class="cov8" title="1">return nil</span>
+}
+
+type literalErr string
+
+func (e literalErr) Error() string <span class="cov8" title="1">{
+        return "strftime: unsupported literal: " + string(e)
+}</span>
+
+type formatError struct {
+        message   string
+        directive string
+}
+
+func (e formatError) Error() string <span class="cov8" title="1">{
+        return "strftime: unsupported directive: " + e.directive + " " + e.message
+}</span>
+
+func (e *formatError) setDirective(str string, i, j int) <span class="cov8" title="1">{
+        _, n := utf8.DecodeRuneInString(str[j:])
+        e.directive = str[i : j+n]
+}</span>
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package strftime
+
+import "strings"
+
+// https://strftime.org/
+func goLayout(spec, flag byte, parsing bool) string <span class="cov8" title="1">{
+        switch spec </span>{
+        default:<span class="cov8" title="1">
+                return ""</span>
+
+        case 'B':<span class="cov8" title="1">
+                return "January"</span>
+        case 'b', 'h':<span class="cov8" title="1">
+                return "Jan"</span>
+        case 'm':<span class="cov8" title="1">
+                if flag == '-' || parsing </span><span class="cov8" title="1">{
+                        return "1"
+                }</span>
+                <span class="cov8" title="1">return "01"</span>
+        case 'A':<span class="cov8" title="1">
+                return "Monday"</span>
+        case 'a':<span class="cov8" title="1">
+                return "Mon"</span>
+        case 'e':<span class="cov8" title="1">
+                return "_2"</span>
+        case 'd':<span class="cov8" title="1">
+                if flag == '-' || parsing </span><span class="cov8" title="1">{
+                        return "2"
+                }</span>
+                <span class="cov8" title="1">return "02"</span>
+        case 'j':<span class="cov8" title="1">
+                if flag == '-' </span><span class="cov8" title="1">{
+                        if parsing </span><span class="cov8" title="1">{
+                                return "__2"
+                        }</span>
+                        <span class="cov8" title="1">return ""</span>
+                }
+                <span class="cov8" title="1">return "002"</span>
+        case 'I':<span class="cov8" title="1">
+                if flag == '-' || parsing </span><span class="cov8" title="1">{
+                        return "3"
+                }</span>
+                <span class="cov8" title="1">return "03"</span>
+        case 'H':<span class="cov8" title="1">
+                if flag == '-' &amp;&amp; !parsing </span><span class="cov8" title="1">{
+                        return ""
+                }</span>
+                <span class="cov8" title="1">return "15"</span>
+        case 'M':<span class="cov8" title="1">
+                if flag == '-' || parsing </span><span class="cov8" title="1">{
+                        return "4"
+                }</span>
+                <span class="cov8" title="1">return "04"</span>
+        case 'S':<span class="cov8" title="1">
+                if flag == '-' || parsing </span><span class="cov8" title="1">{
+                        return "5"
+                }</span>
+                <span class="cov8" title="1">return "05"</span>
+        case 'y':<span class="cov8" title="1">
+                return "06"</span>
+        case 'Y':<span class="cov8" title="1">
+                return "2006"</span>
+        case 'p':<span class="cov8" title="1">
+                return "PM"</span>
+        case 'P':<span class="cov8" title="1">
+                return "pm"</span>
+        case 'Z':<span class="cov8" title="1">
+                return "MST"</span>
+        case 'z':<span class="cov8" title="1">
+                if flag == ':' </span><span class="cov8" title="1">{
+                        if parsing </span><span class="cov8" title="1">{
+                                return "Z07:00"
+                        }</span>
+                        <span class="cov8" title="1">return "-07:00"</span>
+                }
+                <span class="cov8" title="1">if parsing </span><span class="cov8" title="1">{
+                        return "Z0700"
+                }</span>
+                <span class="cov8" title="1">return "-0700"</span>
+
+        case '+':<span class="cov8" title="1">
+                if parsing </span><span class="cov8" title="1">{
+                        return "Mon Jan _2 15:4:5 MST 2006"
+                }</span>
+                <span class="cov8" title="1">return "Mon Jan _2 15:04:05 MST 2006"</span>
+        case 'c':<span class="cov8" title="1">
+                if parsing </span><span class="cov8" title="1">{
+                        return "Mon Jan _2 15:4:5 2006"
+                }</span>
+                <span class="cov8" title="1">return "Mon Jan _2 15:04:05 2006"</span>
+        case 'v':<span class="cov8" title="1">
+                return "_2-Jan-2006"</span>
+        case 'F':<span class="cov8" title="1">
+                if parsing </span><span class="cov8" title="1">{
+                        return "2006-1-2"
+                }</span>
+                <span class="cov8" title="1">return "2006-01-02"</span>
+        case 'D', 'x':<span class="cov8" title="1">
+                if parsing </span><span class="cov8" title="1">{
+                        return "1/2/06"
+                }</span>
+                <span class="cov8" title="1">return "01/02/06"</span>
+        case 'r':<span class="cov8" title="1">
+                if parsing </span><span class="cov8" title="1">{
+                        return "3:4:5 PM"
+                }</span>
+                <span class="cov8" title="1">return "03:04:05 PM"</span>
+        case 'T', 'X':<span class="cov8" title="1">
+                if parsing </span><span class="cov8" title="1">{
+                        return "15:4:5"
+                }</span>
+                <span class="cov8" title="1">return "15:04:05"</span>
+        case 'R':<span class="cov8" title="1">
+                if parsing </span><span class="cov8" title="1">{
+                        return "15:4"
+                }</span>
+                <span class="cov8" title="1">return "15:04"</span>
+
+        case '%':<span class="cov8" title="1">
+                return "%"</span>
+        case 't':<span class="cov8" title="1">
+                return "\t"</span>
+        case 'n':<span class="cov8" title="1">
+                return "\n"</span>
+        }
+}
+
+// https://nsdateformatter.com/
+func uts35Pattern(spec, flag byte) string <span class="cov8" title="1">{
+        switch spec </span>{
+        default:<span class="cov8" title="1">
+                return ""</span>
+
+        case 'B':<span class="cov8" title="1">
+                return "MMMM"</span>
+        case 'b', 'h':<span class="cov8" title="1">
+                return "MMM"</span>
+        case 'm':<span class="cov8" title="1">
+                if flag == '-' </span><span class="cov8" title="1">{
+                        return "M"
+                }</span>
+                <span class="cov8" title="1">return "MM"</span>
+        case 'A':<span class="cov8" title="1">
+                return "EEEE"</span>
+        case 'a':<span class="cov8" title="1">
+                return "E"</span>
+        case 'd':<span class="cov8" title="1">
+                if flag == '-' </span><span class="cov8" title="1">{
+                        return "d"
+                }</span>
+                <span class="cov8" title="1">return "dd"</span>
+        case 'j':<span class="cov8" title="1">
+                if flag == '-' </span><span class="cov8" title="1">{
+                        return "D"
+                }</span>
+                <span class="cov8" title="1">return "DDD"</span>
+        case 'I':<span class="cov8" title="1">
+                if flag == '-' </span><span class="cov8" title="1">{
+                        return "h"
+                }</span>
+                <span class="cov8" title="1">return "hh"</span>
+        case 'H':<span class="cov8" title="1">
+                if flag == '-' </span><span class="cov8" title="1">{
+                        return "H"
+                }</span>
+                <span class="cov8" title="1">return "HH"</span>
+        case 'M':<span class="cov8" title="1">
+                if flag == '-' </span><span class="cov8" title="1">{
+                        return "m"
+                }</span>
+                <span class="cov8" title="1">return "mm"</span>
+        case 'S':<span class="cov8" title="1">
+                if flag == '-' </span><span class="cov8" title="1">{
+                        return "s"
+                }</span>
+                <span class="cov8" title="1">return "ss"</span>
+        case 'y':<span class="cov8" title="1">
+                return "yy"</span>
+        case 'Y':<span class="cov8" title="1">
+                return "yyyy"</span>
+        case 'g':<span class="cov8" title="1">
+                return "YY"</span>
+        case 'G':<span class="cov8" title="1">
+                return "YYYY"</span>
+        case 'V':<span class="cov8" title="1">
+                if flag == '-' </span><span class="cov8" title="1">{
+                        return "w"
+                }</span>
+                <span class="cov8" title="1">return "ww"</span>
+        case 'p':<span class="cov8" title="1">
+                return "a"</span>
+        case 'Z':<span class="cov8" title="1">
+                return "zzz"</span>
+        case 'z':<span class="cov8" title="1">
+                if flag == ':' </span><span class="cov8" title="1">{
+                        return "xxx"
+                }</span>
+                <span class="cov8" title="1">return "xx"</span>
+        case 'L':<span class="cov8" title="1">
+                return "SSS"</span>
+        case 'f':<span class="cov8" title="1">
+                return "SSSSSS"</span>
+        case 'N':<span class="cov8" title="1">
+                return "SSSSSSSSS"</span>
+
+        case '+':<span class="cov8" title="1">
+                return "E MMM d HH:mm:ss zzz yyyy"</span>
+        case 'c':<span class="cov8" title="1">
+                return "E MMM d HH:mm:ss yyyy"</span>
+        case 'v':<span class="cov8" title="1">
+                return "d-MMM-yyyy"</span>
+        case 'F':<span class="cov8" title="1">
+                return "yyyy-MM-dd"</span>
+        case 'D', 'x':<span class="cov8" title="1">
+                return "MM/dd/yy"</span>
+        case 'r':<span class="cov8" title="1">
+                return "hh:mm:ss a"</span>
+        case 'T', 'X':<span class="cov8" title="1">
+                return "HH:mm:ss"</span>
+        case 'R':<span class="cov8" title="1">
+                return "HH:mm"</span>
+
+        case '%':<span class="cov8" title="1">
+                return "%"</span>
+        case 't':<span class="cov8" title="1">
+                return "\t"</span>
+        case 'n':<span class="cov8" title="1">
+                return "\n"</span>
+        }
+}
+
+// http://man.he.net/man3/strftime
+func okModifier(mod, spec byte) bool <span class="cov8" title="1">{
+        if mod == 'E' </span><span class="cov8" title="1">{
+                return strings.Contains("cCxXyY", string(spec))
+        }</span>
+        <span class="cov8" title="1">if mod == 'O' </span><span class="cov8" title="1">{
+                return strings.Contains("deHImMSuUVwWy", string(spec))
+        }</span>
+        <span class="cov8" title="1">return false</span>
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package strftime
+
+import (
+        "bytes"
+        "strconv"
+        "time"
+)
+
+// Format returns a textual representation of the time value
+// formatted according to the strftime format specification.
+func Format(fmt string, t time.Time) string <span class="cov8" title="1">{
+        buf := buffer(fmt)
+        return string(AppendFormat(buf, fmt, t))
+}</span>
+
+// AppendFormat is like Format, but appends the textual representation
+// to dst and returns the extended buffer.
+func AppendFormat(dst []byte, fmt string, t time.Time) []byte <span class="cov8" title="1">{
+        var parser parser
+
+        parser.literal = func(b byte) error </span><span class="cov8" title="1">{
+                dst = append(dst, b)
+                return nil
+        }</span>
+
+        <span class="cov8" title="1">parser.format = func(spec, flag byte) error </span><span class="cov8" title="1">{
+                switch spec </span>{
+                case 'A':<span class="cov8" title="1">
+                        dst = append(dst, t.Weekday().String()...)
+                        return nil</span>
+                case 'a':<span class="cov8" title="1">
+                        dst = append(dst, t.Weekday().String()[:3]...)
+                        return nil</span>
+                case 'B':<span class="cov8" title="1">
+                        dst = append(dst, t.Month().String()...)
+                        return nil</span>
+                case 'b', 'h':<span class="cov8" title="1">
+                        dst = append(dst, t.Month().String()[:3]...)
+                        return nil</span>
+                case 'm':<span class="cov8" title="1">
+                        dst = appendInt2(dst, int(t.Month()), flag)
+                        return nil</span>
+                case 'd':<span class="cov8" title="1">
+                        dst = appendInt2(dst, int(t.Day()), flag)
+                        return nil</span>
+                case 'e':<span class="cov8" title="1">
+                        dst = appendInt2(dst, int(t.Day()), ' ')
+                        return nil</span>
+                case 'I':<span class="cov8" title="1">
+                        dst = append12Hour(dst, t, flag)
+                        return nil</span>
+                case 'l':<span class="cov8" title="1">
+                        dst = append12Hour(dst, t, ' ')
+                        return nil</span>
+                case 'H':<span class="cov8" title="1">
+                        dst = appendInt2(dst, t.Hour(), flag)
+                        return nil</span>
+                case 'k':<span class="cov8" title="1">
+                        dst = appendInt2(dst, t.Hour(), ' ')
+                        return nil</span>
+                case 'M':<span class="cov8" title="1">
+                        dst = appendInt2(dst, t.Minute(), flag)
+                        return nil</span>
+                case 'S':<span class="cov8" title="1">
+                        dst = appendInt2(dst, t.Second(), flag)
+                        return nil</span>
+                case 'L':<span class="cov8" title="1">
+                        dst = append(dst, t.Format(".000")[1:]...)
+                        return nil</span>
+                case 'f':<span class="cov8" title="1">
+                        dst = append(dst, t.Format(".000000")[1:]...)
+                        return nil</span>
+                case 'N':<span class="cov8" title="1">
+                        dst = append(dst, t.Format(".000000000")[1:]...)
+                        return nil</span>
+                case 'y':<span class="cov8" title="1">
+                        dst = t.AppendFormat(dst, "06")
+                        return nil</span>
+                case 'Y':<span class="cov8" title="1">
+                        dst = t.AppendFormat(dst, "2006")
+                        return nil</span>
+                case 'C':<span class="cov8" title="1">
+                        dst = t.AppendFormat(dst, "2006")
+                        dst = dst[:len(dst)-2]
+                        return nil</span>
+                case 'U':<span class="cov8" title="1">
+                        dst = appendWeekNumber(dst, t, flag, true)
+                        return nil</span>
+                case 'W':<span class="cov8" title="1">
+                        dst = appendWeekNumber(dst, t, flag, false)
+                        return nil</span>
+                case 'V':<span class="cov8" title="1">
+                        _, w := t.ISOWeek()
+                        dst = appendInt2(dst, w, flag)
+                        return nil</span>
+                case 'g':<span class="cov8" title="1">
+                        y, _ := t.ISOWeek()
+                        dst = year(y).AppendFormat(dst, "06")
+                        return nil</span>
+                case 'G':<span class="cov8" title="1">
+                        y, _ := t.ISOWeek()
+                        dst = year(y).AppendFormat(dst, "2006")
+                        return nil</span>
+                case 's':<span class="cov8" title="1">
+                        dst = strconv.AppendInt(dst, t.Unix(), 10)
+                        return nil</span>
+                case 'Q':<span class="cov8" title="1">
+                        dst = strconv.AppendInt(dst, t.UnixMilli(), 10)
+                        return nil</span>
+                case 'w':<span class="cov8" title="1">
+                        w := t.Weekday()
+                        dst = appendInt1(dst, int(w))
+                        return nil</span>
+                case 'u':<span class="cov8" title="1">
+                        if w := t.Weekday(); w == 0 </span><span class="cov8" title="1">{
+                                dst = append(dst, '7')
+                        }</span> else<span class="cov8" title="1"> {
+                                dst = appendInt1(dst, int(w))
+                        }</span>
+                        <span class="cov8" title="1">return nil</span>
+                case 'j':<span class="cov8" title="1">
+                        if flag == '-' </span><span class="cov8" title="1">{
+                                dst = strconv.AppendInt(dst, int64(t.YearDay()), 10)
+                        }</span> else<span class="cov8" title="1"> {
+                                dst = t.AppendFormat(dst, "002")
+                        }</span>
+                        <span class="cov8" title="1">return nil</span>
+                }
+
+                <span class="cov8" title="1">if layout := goLayout(spec, flag, false); layout != "" </span><span class="cov8" title="1">{
+                        dst = t.AppendFormat(dst, layout)
+                        return nil
+                }</span>
+
+                <span class="cov8" title="1">dst = append(dst, '%')
+                if flag != 0 </span><span class="cov8" title="1">{
+                        dst = append(dst, flag)
+                }</span>
+                <span class="cov8" title="1">dst = append(dst, spec)
+                return nil</span>
+        }
+
+        <span class="cov8" title="1">parser.parse(fmt)
+        return dst</span>
+}
+
+// Parse converts a textual representation of time to the time value it represents
+// according to the strptime format specification.
+func Parse(fmt, value string) (time.Time, error) <span class="cov8" title="1">{
+        pattern, err := layout(fmt, true)
+        if err != nil </span><span class="cov8" title="1">{
+                return time.Time{}, err
+        }</span>
+        <span class="cov8" title="1">return time.Parse(pattern, value)</span>
+}
+
+// Layout converts a strftime format specification
+// to a Go time pattern specification.
+func Layout(fmt string) (string, error) <span class="cov8" title="1">{
+        return layout(fmt, false)
+}</span>
+
+func layout(fmt string, parsing bool) (string, error) <span class="cov8" title="1">{
+        dst := buffer(fmt)
+        var parser parser
+
+        parser.literal = func(b byte) error </span><span class="cov8" title="1">{
+                if '0' &lt;= b &amp;&amp; b &lt;= '9' </span><span class="cov8" title="1">{
+                        return literalErr(b)
+                }</span>
+                <span class="cov8" title="1">dst = append(dst, b)
+                if b == 'M' || b == 'T' || b == 'm' || b == 'n' </span><span class="cov8" title="1">{
+                        switch </span>{
+                        case bytes.HasSuffix(dst, []byte("Jan")):<span class="cov8" title="1">
+                                return literalErr("Jan")</span>
+                        case bytes.HasSuffix(dst, []byte("Mon")):<span class="cov8" title="1">
+                                return literalErr("Mon")</span>
+                        case bytes.HasSuffix(dst, []byte("MST")):<span class="cov8" title="1">
+                                return literalErr("MST")</span>
+                        case bytes.HasSuffix(dst, []byte("PM")):<span class="cov8" title="1">
+                                return literalErr("PM")</span>
+                        case bytes.HasSuffix(dst, []byte("pm")):<span class="cov8" title="1">
+                                return literalErr("pm")</span>
+                        }
+                }
+                <span class="cov8" title="1">return nil</span>
+        }
+
+        <span class="cov8" title="1">parser.format = func(spec, flag byte) error </span><span class="cov8" title="1">{
+                if layout := goLayout(spec, flag, parsing); layout != "" </span><span class="cov8" title="1">{
+                        dst = append(dst, layout...)
+                        return nil
+                }</span>
+
+                <span class="cov8" title="1">switch spec </span>{
+                default:<span class="cov8" title="1">
+                        return formatError{}</span>
+
+                case 'L', 'f', 'N':<span class="cov8" title="1">
+                        if bytes.HasSuffix(dst, []byte(".")) || bytes.HasSuffix(dst, []byte(",")) </span><span class="cov8" title="1">{
+                                switch spec </span>{
+                                default:<span class="cov8" title="1">
+                                        dst = append(dst, "000"...)</span>
+                                case 'f':<span class="cov8" title="1">
+                                        dst = append(dst, "000000"...)</span>
+                                case 'N':<span class="cov8" title="1">
+                                        dst = append(dst, "000000000"...)</span>
+                                }
+                                <span class="cov8" title="1">return nil</span>
+                        }
+                        <span class="cov8" title="1">return formatError{message: "must follow '.' or ','"}</span>
+                }
+        }
+
+        <span class="cov8" title="1">if err := parser.parse(fmt); err != nil </span><span class="cov8" title="1">{
+                return "", err
+        }</span>
+        <span class="cov8" title="1">return string(dst), nil</span>
+}
+
+// UTS35 converts a strftime format specification
+// to a Unicode Technical Standard #35 Date Format Pattern.
+func UTS35(fmt string) (string, error) <span class="cov8" title="1">{
+        const quote = '\''
+        var quoted bool
+        dst := buffer(fmt)
+
+        var parser parser
+
+        parser.literal = func(b byte) error </span><span class="cov8" title="1">{
+                if b == quote </span><span class="cov8" title="1">{
+                        dst = append(dst, quote, quote)
+                        return nil
+                }</span>
+                <span class="cov8" title="1">if !quoted &amp;&amp; ('a' &lt;= b &amp;&amp; b &lt;= 'z' || 'A' &lt;= b &amp;&amp; b &lt;= 'Z') </span><span class="cov8" title="1">{
+                        dst = append(dst, quote)
+                        quoted = true
+                }</span>
+                <span class="cov8" title="1">dst = append(dst, b)
+                return nil</span>
+        }
+
+        <span class="cov8" title="1">parser.format = func(spec, flag byte) error </span><span class="cov8" title="1">{
+                if quoted </span><span class="cov8" title="1">{
+                        dst = append(dst, quote)
+                        quoted = false
+                }</span>
+                <span class="cov8" title="1">if pattern := uts35Pattern(spec, flag); pattern != "" </span><span class="cov8" title="1">{
+                        dst = append(dst, pattern...)
+                        return nil
+                }</span>
+                <span class="cov8" title="1">return formatError{}</span>
+        }
+
+        <span class="cov8" title="1">if err := parser.parse(fmt); err != nil </span><span class="cov8" title="1">{
+                return "", err
+        }</span>
+        <span class="cov8" title="1">if quoted </span><span class="cov8" title="1">{
+                dst = append(dst, quote)
+        }</span>
+        <span class="cov8" title="1">return string(dst), nil</span>
+}
+
+func buffer(format string) (buf []byte) <span class="cov8" title="1">{
+        const bufSize = 64
+        max := len(format) + 10
+        if max &lt; bufSize </span><span class="cov8" title="1">{
+                var b [bufSize]byte
+                buf = b[:0]
+        }</span> else<span class="cov8" title="1"> {
+                buf = make([]byte, 0, max)
+        }</span>
+        <span class="cov8" title="1">return</span>
+}
+
+func year(y int) time.Time <span class="cov8" title="1">{
+        return time.Date(y, time.January, 1, 0, 0, 0, 0, time.UTC)
+}</span>
+
+func appendWeekNumber(dst []byte, t time.Time, flag byte, sunday bool) []byte <span class="cov8" title="1">{
+        offset := int(t.Weekday())
+        if sunday </span><span class="cov8" title="1">{
+                offset = 6 - offset
+        }</span> else<span class="cov8" title="1"> if offset != 0 </span><span class="cov8" title="1">{
+                offset = 7 - offset
+        }</span>
+        <span class="cov8" title="1">return appendInt2(dst, (t.YearDay()+offset)/7, flag)</span>
+}
+
+func append12Hour(dst []byte, t time.Time, flag byte) []byte <span class="cov8" title="1">{
+        h := t.Hour()
+        if h == 0 </span><span class="cov8" title="1">{
+                h = 12
+        }</span> else<span class="cov8" title="1"> if h &gt; 12 </span><span class="cov8" title="1">{
+                h -= 12
+        }</span>
+        <span class="cov8" title="1">return appendInt2(dst, h, flag)</span>
+}
+
+func appendInt1(dst []byte, i int) []byte <span class="cov8" title="1">{
+        return append(dst, byte('0'+i))
+}</span>
+
+func appendInt2(dst []byte, i int, flag byte) []byte <span class="cov8" title="1">{
+        if flag == 0 || i &gt;= 10 </span><span class="cov8" title="1">{
+                return append(dst, smallsString[i*2:i*2+2]...)
+        }</span>
+        <span class="cov8" title="1">if flag == ' ' </span><span class="cov8" title="1">{
+                dst = append(dst, flag)
+        }</span>
+        <span class="cov8" title="1">return appendInt1(dst, i)</span>
+}
+
+const smallsString = "" +
+        "00010203040506070809" +
+        "10111213141516171819" +
+        "20212223242526272829" +
+        "30313233343536373839" +
+        "40414243444546474849" +
+        "50515253545556575859" +
+        "60616263646566676869" +
+        "70717273747576777879" +
+        "80818283848586878889" +
+        "90919293949596979899"
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
