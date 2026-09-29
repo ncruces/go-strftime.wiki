@@ -59,7 +59,7 @@
 				
 				<option value="file1">github.com/ncruces/go-strftime/specifiers.go (100.0%)</option>
 				
-				<option value="file2">github.com/ncruces/go-strftime/strftime.go (100.0%)</option>
+				<option value="file2">github.com/ncruces/go-strftime/strftime.go (99.5%)</option>
 				
 				</select>
 			</div>
@@ -507,12 +507,8 @@ func AppendFormat(dst []byte, fmt string, t time.Time) []byte {
                         <span class="cov8" title="1">dst = t.AppendFormat(dst, "2006")
                         return nil</span>
                 case 'C':
-                        <span class="cov8" title="1">y := t.Year()
-                        century := y / 100
-                        if y%100 &lt; 0 </span>{
-                                <span class="cov8" title="1">century--
-</span>                        }
-                        <span class="cov8" title="1">if century &gt;= 0 &amp;&amp; century &lt; 10 </span>{
+                        <span class="cov8" title="1">century := century(t)
+                        if century &gt;= 0 &amp;&amp; century &lt; 10 </span>{
                                 <span class="cov8" title="1">dst = append(dst, '0')
 </span>                        }
                         <span class="cov8" title="1">dst = strconv.AppendInt(dst, int64(century), 10)
@@ -732,6 +728,15 @@ func buffer(format string) (buf []byte) {
 func year(y int) time.Time {
         <span class="cov8" title="1">return time.Date(y, time.January, 1, 0, 0, 0, 0, time.UTC)
 </span>}
+
+func century(t time.Time) int {
+        <span class="cov8" title="1">y := t.Year()
+        c := y / 100
+        if y%100 &lt; 0 </span>{
+                <span class="cov0" title="0">c--
+</span>        }
+        <span class="cov8" title="1">return c</span>
+}
 
 func appendWeekNumber(dst []byte, t time.Time, flag byte, sunday bool) []byte {
         <span class="cov8" title="1">offset := int(t.Weekday())
