@@ -213,7 +213,7 @@ func goLayout(spec, flag byte, parsing bool) string {
 </span>                }
                 <span class="cov8" title="1">return "02"</span>
         case 'j':
-                <span class="cov8" title="1">if flag == '-' </span>{
+                <span class="cov8" title="1">if flag == '-' || parsing </span>{
                         <span class="cov8" title="1">if parsing </span>{
                                 <span class="cov8" title="1">return "__2"
 </span>                        }
