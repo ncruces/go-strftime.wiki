@@ -430,6 +430,7 @@ func okModifier(mod, spec byte) bool {
 import (
         "bytes"
         "strconv"
+        "strings"
         "time"
 )
 
@@ -636,9 +637,15 @@ func layout(fmt string, parsing bool) (string, error) {
 
         <span class="cov8" title="1">parser.format = func(spec, flag byte) error </span>{
                 <span class="cov8" title="1">if layout := goLayout(spec, flag, parsing); layout != "" </span>{
+                        <span class="cov8" title="1">if parsing &amp;&amp; underscored(dst, layout) </span>{
+                                <span class="cov8" title="1">layout = goLayout(spec, flag, false)
+</span>                        }
+                        <span class="cov8" title="1">if underscored(dst, layout) </span>{
+                                <span class="cov8" title="1">return formatError{message: "cannot follow '_'"}
+</span>                        }
                         <span class="cov8" title="1">dst = append(dst, layout...)
-                        return nil
-</span>                }
+                        return nil</span>
+                }
 
                 <span class="cov8" title="1">switch spec </span>{
                 default:
@@ -664,6 +671,21 @@ func layout(fmt string, parsing bool) (string, error) {
                 <span class="cov8" title="1">return "", err
 </span>        }
         <span class="cov8" title="1">return string(dst), nil</span>
+}
+
+// underscored reports whether Go would read the '_' ending dst
+// and the start of layout as a single _2 or __2 element.
+func underscored(dst []byte, layout string) bool {
+        <span class="cov8" title="1">if !bytes.HasSuffix(dst, []byte("_")) </span>{
+                <span class="cov8" title="1">return false
+</span>        }
+        <span class="cov8" title="1">if strings.HasPrefix(layout, "_2") </span>{
+                <span class="cov8" title="1">return true
+</span>        }
+        <span class="cov8" title="1">if !strings.HasPrefix(layout, "2") </span>{
+                <span class="cov8" title="1">return false
+</span>        }
+        <span class="cov8" title="1">return bytes.HasSuffix(dst, []byte("__")) || !strings.HasPrefix(layout, "2006")</span>
 }
 
 // UTS35 converts a strftime format specification
