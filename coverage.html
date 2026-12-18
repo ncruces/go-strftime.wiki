@@ -492,15 +492,16 @@ func AppendFormat(dst []byte, fmt string, t time.Time) []byte {
                 case 'S':
                         <span class="cov8" title="1">dst = appendInt2(dst, t.Second(), flag)
                         return nil</span>
-                case 'L':
-                        <span class="cov8" title="1">dst = append(dst, t.Format(".000")[1:]...)
-                        return nil</span>
-                case 'f':
-                        <span class="cov8" title="1">dst = append(dst, t.Format(".000000")[1:]...)
-                        return nil</span>
-                case 'N':
-                        <span class="cov8" title="1">dst = append(dst, t.Format(".000000000")[1:]...)
-                        return nil</span>
+                case 'L', 'f', 'N':
+                        <span class="cov8" title="1">ns := t.Nanosecond()
+                        dst = appendInt3(dst, ns/1_000_000)
+                        if spec != 'L' </span>{
+                                <span class="cov8" title="1">dst = appendInt3(dst, ns/1_000%1_000)
+</span>                        }
+                        <span class="cov8" title="1">if spec == 'N' </span>{
+                                <span class="cov8" title="1">dst = appendInt3(dst, ns%1_000)
+</span>                        }
+                        <span class="cov8" title="1">return nil</span>
                 case 'y':
                         <span class="cov8" title="1">dst = t.AppendFormat(dst, "06")
                         return nil</span>
@@ -794,6 +795,11 @@ func appendInt2(dst []byte, i int, flag byte) []byte {
 </span>        }
         <span class="cov8" title="1">return appendInt1(dst, i)</span>
 }
+
+func appendInt3(dst []byte, i int) []byte {
+        <span class="cov8" title="1">dst = appendInt1(dst, i/100)
+        return appendInt2(dst, i%100, 0)
+</span>}
 
 const smallsString = "" +
         "00010203040506070809" +
